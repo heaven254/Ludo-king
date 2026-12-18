@@ -12,7 +12,34 @@ import time
 from flask import Flask, jsonify, request, send_from_directory
 from flask_socketio import SocketIO, emit
 
-app = Flask(__name__, static_folder="static", static_url_path="")
+BASE = os.path.dirname(os.path.abspath(__file__))
+
+
+def find_web_root():
+    """Find the folder holding index.html.
+
+    Accepts a folder named static in any capitalisation (Static, STATIC), or the files
+    sitting next to app.py, because uploads through the GitHub web page often change these.
+    """
+    candidates = [os.path.join(BASE, n) for n in sorted(os.listdir(BASE))
+                  if n.lower() == "static" and os.path.isdir(os.path.join(BASE, n))]
+    candidates.append(BASE)
+    for folder in candidates:
+        for n in os.listdir(folder):
+            if n.lower() == "index.html":
+                return folder
+    return None
+
+
+WEB_ROOT = find_web_root()
+WEB_FILES = {
+    "index.html": "text/html",
+    "sw.js": "text/javascript",
+    "manifest.webmanifest": "application/manifest+json",
+    "icon.svg": "image/svg+xml",
+}
+
+app = Flask(__name__, static_folder=None)
 socketio = SocketIO(app, async_mode="threading", cors_allowed_origins="*")
 
 PATH_RE = re.compile(r"^rooms/[A-Z0-9]{4,8}(/[A-Za-z0-9_.:@+~-]{1,64}){0,3}$")
@@ -136,19 +163,29 @@ def on_disconnect():
 
 @app.route("/")
 def index():
-    return send_from_directory(app.static_folder, "index.html")
+    return web_file("index.html")
+
+
+@app.route("/<path:name>")
+def web_file(name):
+    """Serve only the four game files, never the server code."""
+    if name not in WEB_FILES or WEB_ROOT is None:
+        if name == "index.html" and WEB_ROOT is None:
+            found = sorted(os.listdir(BASE))
+            return ("index.html was not found next to app.py. Files seen: " + ", ".join(found)
+                    + ". Upload index.html, sw.js, manifest.webmanifest and icon.svg inside a folder named static."), 404
+        return "Not found", 404
+    real = next((n for n in os.listdir(WEB_ROOT) if n.lower() == name.lower()), name)
+    resp = send_from_directory(WEB_ROOT, real, mimetype=WEB_FILES[name])
+    if name in ("index.html", "sw.js"):
+        resp.headers["Cache-Control"] = "no-cache"
+    return resp
 
 
 @app.route("/healthz")
 def healthz():
-    return jsonify(ok=True, rooms=sum(1 for p in docs if p.count("/") == 1))
-
-
-@app.route("/sw.js")
-def service_worker():
-    resp = send_from_directory(app.static_folder, "sw.js", mimetype="text/javascript")
-    resp.headers["Cache-Control"] = "no-cache"
-    return resp
+    return jsonify(ok=True, web_root=os.path.basename(WEB_ROOT) if WEB_ROOT else None,
+                   rooms=sum(1 for p in docs if p.count("/") == 1))
 
 
 if __name__ == "__main__":
