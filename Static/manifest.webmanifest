@@ -1,0 +1,12 @@
+{
+  "name": "Classic Ludo",
+  "short_name": "Ludo",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#e9ecf1",
+  "theme_color": "#252c3a",
+  "icons": [
+    {"src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}
+  ]
+}
