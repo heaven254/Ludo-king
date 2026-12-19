@@ -1,5 +1,5 @@
 // Makes the game open and play with no connection after the first visit.
-const CACHE = 'ludo-v1';
+const CACHE = 'ludo-v2';
 const CORE = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg'];
 
 self.addEventListener('install', (e) => {
